@@ -2,7 +2,7 @@
 // One brutally honest changelog line for an everyday habit.
 // Writes the entry to /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt).
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ENTRY =
@@ -21,8 +21,23 @@ if (ENTRY.includes("\n")) {
   console.error("entry must be a single line");
   process.exit(1);
 }
+// Changelog shape: a version tag up front and an invented bug id at the end,
+// so the line reads as a real release note, not a plain sentence.
+if (!/^v\d+\.\d+\.\d+ — /.test(ENTRY) || !/\[BUG-\d+\]$/.test(ENTRY)) {
+  console.error("entry must look like a changelog line (vX.Y.Z — ... [BUG-N])");
+  process.exit(1);
+}
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), ENTRY, "utf8");
+const outPath = join(outDir, "entry.txt");
+writeFileSync(outPath, ENTRY, "utf8");
+
+// Round-trip check: what was written must be byte-identical to the entry,
+// with no trailing newline added.
+const written = readFileSync(outPath, "utf8");
+if (written !== ENTRY) {
+  console.error("written entry.txt does not match the entry exactly");
+  process.exit(1);
+}
 console.log(ENTRY);
